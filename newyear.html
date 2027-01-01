@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>正月休み延長カレンダー</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+    background: #f3eee3; color: #2b2622;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  }
+  main { width: 100%; max-width: 560px; background: #fffdf8; border: 1px solid #d9cfbc; padding: clamp(14px, 4vw, 28px); }
+  h1 { margin: 0 0 16px; display: flex; align-items: baseline; gap: 12px; font-size: 20px; font-weight: 600; }
+  h1 b { font-size: 48px; line-height: 1; }
+  table { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+  th { padding: 4px 0; font-size: 14px; }
+  th.off { color: #c4161c; }
+  td { height: clamp(50px, 14vw, 64px); padding: 4px 0; text-align: center; vertical-align: top;
+       font-size: 21px; transition: background-color .3s, color .3s; }
+  td.day { background: #f3eee3; }
+  td.off { background: #c4161c; color: #fff; }
+  td small { display: block; font-size: 10px; line-height: 1.3; }
+  #count { margin: 16px 0 0; text-align: center; font-size: 17px; }
+  button {
+    padding: 14px 32px; border: 0; border-radius: 4px; cursor: pointer;
+    background: #2b2622; color: #fff; font: inherit; font-size: 18px; font-weight: 600;
+  }
+  button:hover { background: #4a423b; }
+  button:focus-visible { outline: 3px solid #c4161c; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { td { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1><b>1月</b><span id="year"></span></h1>
+  <table>
+    <thead><tr>
+      <th class="off">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="off">土</th>
+    </tr></thead>
+    <tbody id="days"></tbody>
+  </table>
+  <p id="count" aria-live="polite"></p>
+</main>
+<button id="btn" type="button">正月休みを延長する</button>
+
+<script>
+const DAYS = 31;
+const HALF = Math.ceil(DAYS / 2);   // 延長後は1日〜16日が休み
+const NEW_YEAR = 3;                 // 通常の正月休みは三が日
+
+// 12月に開いたら翌年、それ以外は今年の1月を表示
+const now = new Date();
+const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+const first = new Date(year, 0, 1).getDay();
+const weekday = d => (first + d - 1) % 7;
+
+const names = { 1: "元日", 2: "正月休み", 3: "正月休み" };
+if (first === 0) names[2] = "振替休日";
+// 成人の日 = 1月の第2月曜日
+names[(8 - first) % 7 + 8] = "成人の日";
+
+const isOff = (d, extended) =>
+  d <= (extended ? HALF : NEW_YEAR) || d in names || weekday(d) === 0 || weekday(d) === 6;
+
+document.getElementById("year").textContent = `${year}年`;
+const tbody = document.getElementById("days");
+const cells = [];
+let row = tbody.insertRow();
+for (let i = 0; i < first; i++) row.insertCell();
+for (let d = 1; d <= DAYS; d++) {
+  if (d > 1 && weekday(d) === 0) row = tbody.insertRow();
+  const td = row.insertCell();
+  td.append(d, document.createElement("small"));
+  cells.push(td);
+}
+
+const btn = document.getElementById("btn");
+const count = document.getElementById("count");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let extended = false;
+
+function render() {
+  let total = 0;
+  cells.forEach((td, i) => {
+    const d = i + 1, off = isOff(d, extended);
+    if (off) total++;
+    td.className = off ? "day off" : "day";
+    // 延長時は1日ずつ順番に赤くなる
+    td.style.transitionDelay = extended && !still ? `${Math.min(d, HALF) * 50}ms` : "0ms";
+    td.lastChild.textContent = names[d] || (extended && d <= HALF ? "正月休み" : "");
+  });
+  count.textContent = `正月休みは${extended ? HALF : NEW_YEAR}日まで(1月の休みは合計${total}日)`;
+  btn.textContent = extended ? "元に戻す" : "正月休みを延長する";
+}
+btn.onclick = () => { extended = !extended; render(); };
+render();
+</script>
+</body>
+</html>
